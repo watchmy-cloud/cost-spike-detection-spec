@@ -171,11 +171,18 @@ not for `daily_anomaly`, which reads `N⁻`.
 | `BASELINE_HOURS` | 24 | `hourly_spike` — trailing window for the average hour |
 | `DOD_OFFSET` | 24 h | `hourly_spike` — "the same hour yesterday" |
 | `LIFT` | 2 | `hourly_spike` — how far yesterday may raise the bar, in multiples of the average |
+| `MIN_OVER_USD` | $0.50 | `daily_anomaly`, `percent_increase`, `hourly_spike` — the least a judged window must run over its baseline, in dollars |
 
 `DOD_OFFSET` equals `BASELINE_HOURS` today. It is a separate constant on
 purpose. One answers "how long a window do we average". The other answers
 "what does yesterday mean". Widening the average must not move the comparison
 to another time of day.
+
+`MIN_OVER_USD` is the dollar minimum of the three relative rules. On an
+account that spends cents, a percentage means nothing: doubling a $0.003
+day is +100 %. A relative rule fires only when the judged window
+also ran at least $0.50 over its baseline. The two dollar rules have no
+minimum: their threshold is already a dollar line the user drew.
 
 Every firing comparison is `≥`. A value exactly at the limit alerts.
 
@@ -219,7 +226,7 @@ Recent peak, over the `K` days just before the judged one:
 
     P = max { N⁻(d* − k·1d, d* − (k−1)·1d) : k = 1 … K }
 
-**fire ⟺ π ≥ θ ∧ ( P ≤ 0 ∨ (T − P)/P · 100 ≥ θ · SHARE ).**
+**fire ⟺ π ≥ θ ∧ ( P ≤ 0 ∨ (T − P)/P · 100 ≥ θ · SHARE ) ∧ T − A ≥ MIN_OVER_USD.**
 
 Report `π` and `T − A`, both against the plain mean.
 
@@ -282,7 +289,7 @@ quiet if `Prev ≤ 0`; else
 
     π = (Cur − Prev) / Prev · 100
 
-**fire ⟺ π ≥ θ.** Report `π`, `Cur − Prev`, and the effective `W`.
+**fire ⟺ π ≥ θ ∧ Cur − Prev ≥ MIN_OVER_USD.** Report `π`, `Cur − Prev`, and the effective `W`.
 
 On the daily anchor, `W` is rounded up to whole days: 6 becomes 24, 36
 becomes 48. A part-day window would put one daily row in `Cur` and two in
@@ -338,8 +345,10 @@ newest hours
        x_h = N⁻_hourly(h, h + 1h)                  the judged hour
        m_h = x_h / B_h
 
-**fire ⟺ any `m_h ≥ θ`.** The judged hour is the one with the highest `m_h`;
-ties go to the more recent hour. Report `m`, `x_h`, `B_h`, and `x_h − B_h`.
+**fire ⟺ any `m_h ≥ θ` with `x_h − B_h ≥ MIN_OVER_USD`.** The judged hour is
+the one among those with the highest `m_h`; ties go to the more recent hour.
+The dollar minimum is checked per hour, so an hour of cents at a large
+multiple can never be the judged hour and hide a real one. Report `m`, `x_h`, `B_h`, and `x_h − B_h`.
 
 Why `B_h` looks like that.
 
@@ -354,8 +363,8 @@ Why `B_h` looks like that.
   forever. With it the rule keeps one promise that fits on a line:
 
   > **Floor guarantee.** Any hour the rule judges (not skipped in steps 1
-  > and 2) that costs `≥ LIFT · θ · A_h` alerts, whatever yesterday looked
-  > like. At the shipped defaults, 6 times the day's average
+  > and 2) that costs `≥ LIFT · θ · A_h`, and runs `MIN_OVER_USD` over its
+  > bar, alerts, whatever yesterday looked like. At the shipped defaults, 6 times the day's average
   > hour.
 
   (Theorem 10.) `LIFT = 2` because a real day swings about ±30 % around its

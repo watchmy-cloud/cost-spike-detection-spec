@@ -23,6 +23,7 @@ DOD_OFFSET_HOURS = 24
 LIFT = Fraction(2)
 SHARE = Fraction(1, 3)
 K = 2
+MIN_OVER_USD = Fraction(1, 2)   # the relative rules' dollar minimum (SPEC.md §3)
 
 X_DETECT = frozenset({"Tax", "Credit", "Refund"})
 X_ANCHOR = frozenset({"Tax"})
@@ -85,7 +86,8 @@ def daily_anomaly(
     pct = (judged - baseline) / baseline * 100
     rising = (recent_peak <= 0
               or (judged - recent_peak) / recent_peak * 100 >= threshold_pct * SHARE)
-    return Verdict(pct >= threshold_pct and rising, pct, over_usd=judged - baseline)
+    return Verdict(pct >= threshold_pct and rising and judged - baseline >= MIN_OVER_USD,
+                   pct, over_usd=judged - baseline)
 
 
 def percent_increase(current: Fraction, previous: Fraction,
@@ -95,7 +97,8 @@ def percent_increase(current: Fraction, previous: Fraction,
     if previous <= 0:
         return QUIET
     pct = (current - previous) / previous * 100
-    return Verdict(pct >= threshold_pct, pct, over_usd=current - previous)
+    return Verdict(pct >= threshold_pct and current - previous >= MIN_OVER_USD,
+                   pct, over_usd=current - previous)
 
 
 def absolute_cap(mtd: Fraction, covered_days: int, today: date,
@@ -121,8 +124,9 @@ HourInput = tuple[datetime, Fraction, Fraction, Fraction]
 
 def hourly_spike(hours: list[HourInput], multiplier: Fraction,
                  first_hourly: datetime | None = None) -> Verdict:
-    """§4.5 — scan the newest SCAN_HOURS hours, newest first; the judged
-    hour is the highest multiple, ties to the more recent (first seen)."""
+    """§4.5 — scan the newest SCAN_HOURS hours, newest first; an hour counts
+    only if it ran MIN_OVER_USD over its bar; the judged hour is the highest
+    multiple, ties to the more recent (first seen)."""
     worst_m = Fraction(0)
     worst: tuple[datetime, Fraction, Fraction] | None = None
     for hour_start, hour_total, baseline_sum, yesterday in hours[:SCAN_HOURS]:
@@ -133,7 +137,7 @@ def hourly_spike(hours: list[HourInput], multiplier: Fraction,
             continue
         bar = spike_bar(baseline_sum / BASELINE_HOURS, yesterday)
         m = hour_total / bar
-        if m >= multiplier and m > worst_m:
+        if m >= multiplier and hour_total - bar >= MIN_OVER_USD and m > worst_m:
             worst_m, worst = m, (hour_start, hour_total, bar)
     if worst is None:
         return Verdict(False, worst_m)

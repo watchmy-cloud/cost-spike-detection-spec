@@ -212,11 +212,24 @@ def test_9_without_the_term_a_3_29x_lump_fires_forever(monkeypatch):
     assert o.hourly_spike(echo, theta).breached
 
 
-def test_9_at_theta_1_every_echo_fires():
-    """Why PROOFS.md assumes θ > 1 for hourly_spike."""
+def test_9_at_theta_1_every_echo_passes_the_multiple(monkeypatch):
+    """Why PROOFS.md assumes θ > 1 for hourly_spike: at θ = 1 the echo
+    passes m ≥ θ, and only the dollar minimum (x − B = 0) holds it back."""
     rows = lump_series(F(1), F(3, 2), 3)
+    assert not spike_at_latest(rows, F(1)).breached
+    monkeypatch.setattr(o, "MIN_OVER_USD", F(0))
     assert spike_at_latest(rows, F(1)).breached
     assert not spike_at_latest(rows, F(11, 10)).breached
+
+
+@pytest.mark.parametrize("over,fires", [(F(49, 100), False), (F(1, 2), True)])
+def test_the_dollar_minimum(over, fires):
+    """SPEC.md §3: a relative rule fires only $0.50 or more over its baseline."""
+    assert o.daily_anomaly(F(2) + over, F(14), 7, None, F(15)).breached is fires
+    assert o.percent_increase(F(2) + over, F(2), F(20)).breached is fires
+    # 4x on a tiny bar is quiet; the same 4x on a bar of dollars fires.
+    assert not o.hourly_spike([(T0, F(4, 10), F(24, 10), F(0))], F(3)).breached
+    assert o.hourly_spike([(T0, F(40), F(240), F(0))], F(3)).breached
 
 
 # §10 ---------------------------------------------------------------------------

@@ -8,6 +8,12 @@ Throughout, `θ > 0` for the percentage and dollar rules, and `θ > 1` for
 `hourly_spike`. A spike of 1× or less is not a spike. The strictest dial we
 ship is 1.5×.
 
+The three relative rules also carry a dollar minimum, `MIN_OVER_USD`
+(`SPEC.md` §3): a window that does not run at least $0.50 over its
+baseline never fires. It is one more `∧` in each firing condition, so it
+can only turn a firing case quiet. Every theorem below that concludes
+"fires" assumes the window clears it; every "quiet" holds as stated.
+
 ---
 
 ## 1. Totality — every division is defined
@@ -281,7 +287,9 @@ If `L ≤ 2A`, `m = 1 < θ`. If `L > 2A`, `m = L / (2A)`. Solve `L ≥ 2θA`
 for `L`. ∎
 
 At `θ ≥ 12` the echo never fires: `L / (2A) = 12 L / (23 r + L) < 12`. This
-is why `θ > 1`: at `θ = 1` every echo fires, since `m ≥ 1` always.
+is why `θ > 1`: at `θ = 1` every echo would pass `m ≥ θ`, since `m ≥ 1`
+always. Only the dollar minimum holds back an echo at `L ≤ 2A`, where
+`x − B = 0`.
 
 At the default `θ = 3`:
 
@@ -303,7 +311,8 @@ cost, stated in §10.
 ## 10. The floor guarantee — a recurring hour cannot hide unbounded growth
 
 **Theorem 10.** For every judged hour, `B_h ≤ LIFT · A_h`. Hence any hour
-with `x_h ≥ LIFT · θ · A_h` fires, whatever `Y_h` is.
+with `x_h ≥ LIFT · θ · A_h` and `x_h − B_h ≥ MIN_OVER_USD` fires, whatever
+`Y_h` is.
 
 *Proof.* `B_h = max(A_h, min(Y_h, LIFT·A_h))`. Both arguments of the max are
 `≤ LIFT · A_h` (the first because `LIFT ≥ 1`). So
