@@ -61,6 +61,8 @@ We say this here because a rule you cannot see the edge of is a rule you cannot 
 - A slow drift, a few percent a week, is below every dial on purpose. That is a report, not a page.
 - A new account is not judged at once. `hourly_spike` waits for a full day of hourly data, `daily_anomaly` for 5 days of the last 7, `absolute_cap` projects once three complete days in the month hold data, and `percent_increase` waits until the data reaches back two of its windows.
 
+An account with no usual spend is the exception. When Cost Explorer's own answer shows that the days before were published and empty, and the account was connected on an earlier day, a day (or hour) counts as a start of spend if it is at least $0.50 above the highest day of the 35 days before, and that day was $0 or the rule's usual ratio is passed as well. The alert then states dollars, not a percentage. The cases in this repository do not cover starts yet.
+
 And what we know can go wrong:
 
 - An account that spends less on weekends can get a `daily_anomaly` alert every Monday. It happens when a weekend day costs at most 19 % of a weekday at the default 30 % dial, 54 % at 15 %, 83 % at 5 %. `SPEC.md` §4.2 gives the formula.
